@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: roboshop-rbac
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/dhanushgs7/roboshop-eks-platform.git
+    targetRevision: completion/trainer-aligned
+    path: argocd/rbac
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
