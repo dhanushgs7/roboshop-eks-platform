@@ -15,7 +15,9 @@ variable "jenkins" {
 }
 
 variable "runner" {
-  default = true
+  # The reusable CI workflow uses GitHub-hosted runners. Enable only after
+  # the trainer-style EC2 runner registration/bootstrap is implemented.
+  default = false
 }
 
 # Required only when enabling the optional Jenkins/SonarQube DNS records.
