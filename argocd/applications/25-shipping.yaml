@@ -1,0 +1,22 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shipping
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/dhanushgs7/roboshop-eks-platform.git
+    targetRevision: completion/trainer-aligned
+    path: kubernetes/shipping
+    directory:
+      recurse: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: roboshop
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
