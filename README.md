@@ -30,7 +30,7 @@ Before any deployment, verify and configure:
 
 - AWS account ID and region (configured region: `us-east-1`)
 - Terraform state bucket: `dhanushgs7-roboshop-terraform-state-2026`
-- ECR repository names and image tags
+- ECR repository `roboshop/catalogue` is created by `terraform/21-cicd-tools/ecr.tf`; the CI caller must use the same repository name
 - VPC, subnet and security-group SSM parameters
 - ACM certificate ARN and DNS ownership/validation
 - NLB target group ARN SSM parameter: `/roboshop/dev/frontend_target_group_arn`
@@ -81,11 +81,11 @@ Use the AWS-managed RDS master secret for initialization. Do not commit database
 
 ## Cost and safety
 
-EKS control plane, EC2 nodes, NAT gateways, RDS, load balancers, EBS volumes, runner and bastion resources can incur charges. Review the AWS pricing and the Terraform plan before provisioning. This repository has not been deployed or runtime-tested as part of its preparation.
+EKS control plane, EC2 nodes, NAT gateways, RDS, load balancers, EBS volumes and bastion resources can incur charges. The EC2 self-hosted runner is disabled by default because the Catalogue workflow uses GitHub-hosted runners. Review the AWS pricing and the Terraform plan before provisioning. This repository has not been deployed or runtime-tested as part of its preparation.
 
 ## Current limitations
 
 - The trainer's Dispatch deployment is VM/systemd-based and has no corresponding Kubernetes manifest in the trainer's Kubernetes repository. Dispatch is not silently fabricated here.
 - Application source remains in the trainer's component repositories. The reusable Catalogue CI workflow is in `.github/workflows/nodejs-eks-feature.yaml`; an example caller is in `docs/catalogue-workflow-caller.yml.example`. The other service pipelines remain in their component repositories and must be aligned to their language/build context.
-- The current branch is a review branch. Before merging, update Argo CD `targetRevision` values from `completion/trainer-aligned` to the intended permanent branch.
+- The current branch is a review branch. The Catalogue reusable workflow runs on GitHub-hosted runners and requires repository secrets `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `GH_PAT`, plus the repository variable `AWS_ACCOUNT_ID` in the calling component repository. Before merging, update Argo CD `targetRevision` values from `completion/trainer-aligned` to the intended permanent branch.
 - Static code review is not a substitute for Terraform validation, Helm rendering, Kubernetes schema validation, CI execution or a deployment test.
