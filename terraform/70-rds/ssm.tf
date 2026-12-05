@@ -1,12 +1,12 @@
 resource "aws_ssm_parameter" "rds_endpoint" {
-  name        = "/roboshop/dev/rds_endpoint"
-  description = "RoboShop development RDS endpoint"
+  name        = "/${var.project}/${var.environment}/rds_endpoint"
+  description = "RoboShop RDS endpoint for Shipping"
   type        = "String"
   value       = module.db.db_instance_address
 
   tags = {
-    Project     = "roboshop"
-    Environment = "dev"
+    Project     = var.project
+    Environment = var.environment
     ManagedBy   = "Terraform"
   }
 }
