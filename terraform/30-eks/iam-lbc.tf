@@ -29,7 +29,9 @@ data "aws_iam_policy_document" "lbc_tgb" {
     actions = [
       "ec2:DescribeVpcs",
       "ec2:DescribeSecurityGroups",
-      "ec2:DescribeInstances"
+      "ec2:DescribeInstances",
+      "ec2:DescribeSubnets",
+      "ec2:DescribeNetworkInterfaces"
     ]
 
     resources = ["*"]
