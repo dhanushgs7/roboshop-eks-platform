@@ -7,7 +7,8 @@ Terraform-managed AWS infrastructure and Kubernetes/Argo CD deployment definitio
 - AWS infrastructure is provisioned in ordered Terraform layers under `terraform/`.
 - Argo CD uses an App-of-Apps structure under `argocd/`.
 - Catalogue and MongoDB are deployed from local Helm charts under `helm/`.
-- The remaining Kubernetes services are separate Argo CD Applications sourced from `kubernetes/<service>/`.
+- Cart, Frontend, Payment, RabbitMQ, Redis, User and Debug are separate Argo CD Applications sourced from `kubernetes/<service>/`.
+- Shipping is applied separately with `scripts/deploy-shipping.sh` after the RDS endpoint is published to SSM and the database is initialized.
 - The frontend Service is ClusterIP. The existing NLB/TargetGroupBinding integration is maintained as an environment-specific adaptation in this repository.
 - RDS is the active database endpoint for Shipping. The in-cluster MySQL manifest is retained for reference and is not part of the active RDS-backed deployment path.
 
@@ -60,7 +61,7 @@ Install Argo CD into the EKS cluster using the official installation procedure. 
 
 Catalogue and MongoDB are Helm-managed. Do not also apply their raw manifests from `kubernetes/catalogue/` or `kubernetes/mongodb/`; doing so would create competing ownership.
 
-The frontend TargetGroupBinding is intentionally applied separately because its target group ARN is resolved from AWS SSM at deployment time:
+Shipping is applied separately because its RDS endpoint is resolved from AWS SSM at deployment time. The helper renders the manifest and applies it; Argo CD does not manage Shipping in this design. The frontend TargetGroupBinding is also applied separately because its target group ARN is resolved from AWS SSM at deployment time:
 
 ```bash
 ./scripts/deploy-frontend-tgb.sh
@@ -85,6 +86,6 @@ EKS control plane, EC2 nodes, NAT gateways, RDS, load balancers, EBS volumes, ru
 ## Current limitations
 
 - The trainer's Dispatch deployment is VM/systemd-based and has no corresponding Kubernetes manifest in the trainer's Kubernetes repository. Dispatch is not silently fabricated here.
-- Application source remains in the trainer's component repositories. The reusable CI workflow must be connected from those component repositories with the required secrets and permissions.
+- Application source remains in the trainer's component repositories. The reusable Catalogue CI workflow is in `.github/workflows/nodejs-eks-feature.yaml`; an example caller is in `docs/catalogue-workflow-caller.yml.example`. The other service pipelines remain in their component repositories and must be aligned to their language/build context.
 - The current branch is a review branch. Before merging, update Argo CD `targetRevision` values from `completion/trainer-aligned` to the intended permanent branch.
 - Static code review is not a substitute for Terraform validation, Helm rendering, Kubernetes schema validation, CI execution or a deployment test.
