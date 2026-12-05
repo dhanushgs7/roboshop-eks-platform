@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalogue
+  namespace: {{ .Release.Namespace }}
+  labels:
+    project: roboshop
+    tier: backend
+    component: catalogue
+spec:
+  replicas: {{ .Values.deployment.replicas }}
+  selector:
+    matchLabels:
+      project: roboshop
+      tier: backend
+      component: catalogue
+  template:
+    metadata:
+      labels:
+        project: roboshop
+        tier: backend
+        component: catalogue
+    spec:
+      containers:
+        - name: catalogue
+          image: "{{ .Values.deployment.imageRepo }}:{{ .Values.deployment.imageVersion }}"
+          ports:
+            - name: http
+              containerPort: {{ .Values.deployment.containerPort }}
+          resources:
+{{ toYaml .Values.deployment.resources | indent 12 }}
+          envFrom:
+            - configMapRef:
+                name: catalogue

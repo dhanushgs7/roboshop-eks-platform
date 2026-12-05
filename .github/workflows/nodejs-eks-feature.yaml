@@ -1,0 +1,147 @@
+name: Reusable Catalogue CI and GitOps Update
+
+on:
+  workflow_call:
+    inputs:
+      aws-region:
+        description: AWS region containing the ECR repository
+        required: false
+        type: string
+        default: us-east-1
+      aws-account-id:
+        description: Destination AWS account ID
+        required: true
+        type: string
+      ecr-repository:
+        description: Existing ECR repository name for Catalogue
+        required: true
+        type: string
+      platform-repo-ref:
+        description: Branch of roboshop-eks-platform to update
+        required: false
+        type: string
+        default: completion/trainer-aligned
+    secrets:
+      AWS_ACCESS_KEY_ID:
+        required: true
+      AWS_SECRET_ACCESS_KEY:
+        required: true
+      GH_PAT:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-scan-push-update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      AWS_REGION: ${{ inputs.aws-region }}
+      AWS_ACCOUNT_ID: ${{ inputs.aws-account-id }}
+      ECR_REPOSITORY: ${{ inputs.ecr-repository }}
+      PLATFORM_REPO: dhanushgs7/roboshop-eks-platform
+      PLATFORM_REF: ${{ inputs.platform-repo-ref }}
+    steps:
+      - name: Checkout component source
+        uses: actions/checkout@v4
+
+      - name: Read application version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${VERSION}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies and run unit tests
+        run: |
+          npm install
+          npm test
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build container image
+        env:
+          IMAGE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          IMAGE="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPOSITORY}:${IMAGE_TAG}"
+          docker build --pull -t "${IMAGE}" .
+          echo "image=${IMAGE}" >> "$GITHUB_OUTPUT"
+        id: build
+
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.build.outputs.image }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+
+      - name: Push image to ECR
+        run: docker push "${{ steps.build.outputs.image }}"
+
+      - name: Checkout platform configuration
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.PLATFORM_REPO }}
+          ref: ${{ env.PLATFORM_REF }}
+          token: ${{ secrets.GH_PAT }}
+          path: platform
+
+      - name: Update Catalogue Helm values
+        working-directory: platform
+        env:
+          IMAGE_REPOSITORY: ${{ env.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/${{ env.ECR_REPOSITORY }}
+          IMAGE_VERSION: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          path = Path("helm/catalogue/values.yaml")
+          content = path.read_text(encoding="utf-8")
+          lines = content.splitlines()
+          output = []
+          in_deployment = False
+          for line in lines:
+              if line == "deployment:":
+                  in_deployment = True
+              elif line and not line.startswith(" ") and not line.startswith("#"):
+                  in_deployment = False
+              if in_deployment and line.lstrip().startswith("imageRepo:"):
+                  line = "  imageRepo: " + os.environ["IMAGE_REPOSITORY"]
+              elif in_deployment and line.lstrip().startswith("imageVersion:"):
+                  line = '  imageVersion: "' + os.environ["IMAGE_VERSION"] + '"'
+              output.append(line)
+          path.write_text("\n".join(output) + "\n", encoding="utf-8")
+          PY
+
+      - name: Commit GitOps image update
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add helm/catalogue/values.yaml
+          if git diff --cached --quiet; then
+            echo "No Helm values change to commit."
+            exit 0
+          fi
+          git commit -m "chore(catalogue): deploy ${{ steps.version.outputs.tag }}"
+          git push origin "${PLATFORM_REF}"

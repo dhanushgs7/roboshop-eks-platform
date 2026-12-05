@@ -1,0 +1,20 @@
+namespace: roboshop
+configmap:
+  mongodbUrl: "mongodb://mongodb:27017/catalogue"
+deployment:
+  replicas: 1
+  imageRepo: joindevops/catalogue
+  imageVersion: "4.0.0"
+  containerPort: 8080
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+hpa:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 5
+  cpuPercentage: 80

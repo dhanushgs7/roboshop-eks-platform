@@ -1,0 +1,25 @@
+# Copy this workflow into the Catalogue component repository at:
+# .github/workflows/feature.yaml
+#
+# Configure repository secrets:
+# AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, GH_PAT
+#
+# The destination ECR repository must already exist. GH_PAT needs contents:write
+# access to dhanushgs7/roboshop-eks-platform.
+
+name: Catalogue Feature CI
+
+on:
+  push:
+    branches:
+      - feature/**
+
+jobs:
+  catalogue:
+    uses: dhanushgs7/roboshop-eks-platform/.github/workflows/nodejs-eks-feature.yaml@completion/trainer-aligned
+    with:
+      aws-region: us-east-1
+      aws-account-id: ${{ vars.AWS_ACCOUNT_ID }}
+      ecr-repository: roboshop/catalogue
+      platform-repo-ref: completion/trainer-aligned
+    secrets: inherit
