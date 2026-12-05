@@ -6,7 +6,6 @@ variable "environment" {
   default = "dev"
 }
 
-
 variable "sonar" {
   default = false
 }
@@ -18,14 +17,17 @@ variable "jenkins" {
 variable "runner" {
   default = true
 }
+
+# Required only when enabling the optional Jenkins/SonarQube DNS records.
+# Never default these to the trainer's hosted-zone ID or domain.
 variable "zone_id" {
-  description = "Existing Route 53 hosted zone ID for optional CI/CD tool DNS records"
+  description = "Route 53 hosted zone ID for optional CI/CD tool DNS records"
   type        = string
-  default     = "Z07086101C1CVP7AT2UK4"
+  default     = null
 }
 
 variable "domain_name" {
-  description = "Domain used by optional CI/CD tool DNS records"
+  description = "Owned DNS domain for optional CI/CD tool DNS records"
   type        = string
-  default     = "daws90s.shop"
+  default     = null
 }
